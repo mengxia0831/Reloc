@@ -68,26 +68,10 @@ targets:
             CFBundleURLSchemes:
               - reloc
         CFBundleDocumentTypes:
-          - CFBundleTypeName: GPX Route
-            LSHandlerRank: Alternate
-            LSItemContentTypes:
-              - com.topografix.gpx
-              - public.xml
           - CFBundleTypeName: Reloc Backup
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - public.json
-        UTImportedTypeDeclarations:
-          - UTTypeIdentifier: com.topografix.gpx
-            UTTypeDescription: GPS Exchange Format (GPX)
-            UTTypeConformsTo:
-              - public.xml
-              - public.data
-            UTTypeTagSpecification:
-              public.filename-extension:
-                - gpx
-              public.mime-type:
-                - application/gpx+xml
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.reloc.ios

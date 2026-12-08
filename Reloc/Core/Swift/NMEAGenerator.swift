@@ -244,7 +244,7 @@ public enum NMEAGenerator {
 /// Maintains realistic slowly-varying NMEA-0183 telemetry (satellite count, HDOP,
 /// location-dependent EGM96 geoid separation, and subtle stationary RMC speed/course noise)
 /// so live external-GPS streams avoid static synthetic fingerprints while preserving
-/// fast initial lock acquisition and exact trajectory/joystick kinematics.
+/// fast initial lock acquisition.
 public struct NMEATelemetrySynthesizer: Sendable {
     public struct Frame: Equatable, Sendable {
         public var location: TargetLocation
@@ -557,5 +557,28 @@ public enum CoordinateTransform {
         ret += (20.0 * sin(x * .pi) + 40.0 * sin(x / 3.0 * .pi)) * 2.0 / 3.0
         ret += (150.0 * sin(x / 12.0 * .pi) + 300.0 * sin(x / 30.0 * .pi)) * 2.0 / 3.0
         return ret
+    }
+}
+
+/// Shared geographic helpers used by the fixed-location workflow.
+public enum RouteGeometry {
+    private static let earthRadiusMeters = 6_371_000.0
+
+    public static func distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double) -> Double {
+        let rLat1 = lat1 * .pi / 180.0
+        let rLat2 = lat2 * .pi / 180.0
+        let dLat = (lat2 - lat1) * .pi / 180.0
+        let dLon = (lon2 - lon1) * .pi / 180.0
+        let sinHalfLat = sin(dLat * 0.5)
+        let sinHalfLon = sin(dLon * 0.5)
+        let h = sinHalfLat * sinHalfLat + cos(rLat1) * cos(rLat2) * sinHalfLon * sinHalfLon
+        return 2.0 * earthRadiusMeters * asin(min(1.0, sqrt(max(0.0, h))))
+    }
+
+    public static func formatDistance(_ meters: Double) -> String {
+        if meters < 1000 {
+            return String(format: "%.0f m", max(0, meters))
+        }
+        return String(format: "%.2f km", meters / 1000.0)
     }
 }

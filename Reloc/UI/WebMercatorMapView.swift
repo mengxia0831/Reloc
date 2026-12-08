@@ -11,55 +11,30 @@ struct WebMercatorMapView: UIViewRepresentable {
     var activeHeadingDegrees: Double? = nil
     let isSessionRunning: Bool
     let pendingCoordinate: CLLocationCoordinate2D?
-    var routePolyline: [CLLocationCoordinate2D] = []
-    var routeWaypoints: [CLLocationCoordinate2D] = []
-    var showActivePin: Bool = true
-    var isFreehandDrawing: Bool = false
-    var freehandHeadCoordinate: CLLocationCoordinate2D? = nil
-    var freehandTailCoordinate: CLLocationCoordinate2D? = nil
-    var canDragRouteWaypoints: Bool = false
     let mapSource: MapSource
     @Binding var cameraTarget: CLLocationCoordinate2D?
     let onTapCoordinate: (CLLocationCoordinate2D) -> Void
     var onRegionChange: ((MKCoordinateRegion) -> Void)? = nil
-    var onFinishFreehandStroke: (([CLLocationCoordinate2D]) -> Void)? = nil
-    var onMoveRouteWaypoint: ((Int, CLLocationCoordinate2D) -> Void)? = nil
 
     func makeUIView(context: Context) -> WebMercatorCanvasView {
         let view = WebMercatorCanvasView(frame: .zero)
         view.semanticContentAttribute = .forceLeftToRight
         view.onTapCoordinate = onTapCoordinate
         view.onRegionChange = onRegionChange
-        view.onFinishFreehandStroke = onFinishFreehandStroke
-        view.onMoveRouteWaypoint = onMoveRouteWaypoint
-        view.isFreehandDrawing = isFreehandDrawing
-        view.updateFreehandEndpoints(head: freehandHeadCoordinate, tail: freehandTailCoordinate)
-        view.canDragRouteWaypoints = canDragRouteWaypoints
         view.mapSource = mapSource
         view.setCenter(activeCoordinate, zoom: 15.0, animated: false)
         view.updatePins(
             active: activeCoordinate,
             headingDegrees: activeHeadingDegrees,
             isRunning: isSessionRunning,
-            pending: pendingCoordinate,
-            showActive: showActivePin
+            pending: pendingCoordinate
         )
-        view.updateRoute(polyline: routePolyline, waypoints: routeWaypoints, isRunning: isSessionRunning)
         return view
     }
 
     func updateUIView(_ uiView: WebMercatorCanvasView, context: Context) {
         uiView.onTapCoordinate = onTapCoordinate
         uiView.onRegionChange = onRegionChange
-        uiView.onFinishFreehandStroke = onFinishFreehandStroke
-        uiView.onMoveRouteWaypoint = onMoveRouteWaypoint
-        if uiView.isFreehandDrawing != isFreehandDrawing {
-            uiView.isFreehandDrawing = isFreehandDrawing
-        }
-        uiView.updateFreehandEndpoints(head: freehandHeadCoordinate, tail: freehandTailCoordinate)
-        if uiView.canDragRouteWaypoints != canDragRouteWaypoints {
-            uiView.canDragRouteWaypoints = canDragRouteWaypoints
-        }
         if uiView.mapSource != mapSource {
             uiView.mapSource = mapSource
         }
@@ -68,10 +43,8 @@ struct WebMercatorMapView: UIViewRepresentable {
             headingDegrees: activeHeadingDegrees,
             isRunning: isSessionRunning,
             pending: pendingCoordinate,
-            showActive: showActivePin,
             deferLayout: true
         )
-        uiView.updateRoute(polyline: routePolyline, waypoints: routeWaypoints, isRunning: isSessionRunning)
 
         if let target = cameraTarget {
             let desiredZoom = max(uiView.currentZoom, 14.5)
@@ -139,24 +112,6 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
 
     var onTapCoordinate: ((CLLocationCoordinate2D) -> Void)?
     var onRegionChange: ((MKCoordinateRegion) -> Void)?
-    var onFinishFreehandStroke: (([CLLocationCoordinate2D]) -> Void)?
-    var onMoveRouteWaypoint: ((Int, CLLocationCoordinate2D) -> Void)?
-    var isFreehandDrawing: Bool = false {
-        didSet {
-            if oldValue != isFreehandDrawing {
-                updateGestureModeForFreehand()
-            }
-        }
-    }
-    var canDragRouteWaypoints: Bool = false {
-        didSet {
-            if oldValue != canDragRouteWaypoints {
-                updateWaypointDragInteraction()
-            }
-        }
-    }
-    private var draggingWaypointIndex: Int?
-    private var draggingWaypointOriginalNorm: CGPoint?
     private var hasReportedInitialRegion = false
     var mapSource: MapSource = .globalStreet {
         didSet {
@@ -173,18 +128,9 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
     private let maxZoom: Double = 18.5
 
     private let tileContainer = UIView()
-    private let routeContainer = UIView()
-    private let routeCasingLayer = CAShapeLayer()
-    private let routeStrokeLayer = CAShapeLayer()
     private let pinContainer = PassthroughPinContainerView()
-    private let freehandOverlay = FreehandDrawingOverlayView()
     private let activePin = MapPinView(kind: .active)
     private let pendingPin = MapPinView(kind: .pending)
-    private var routeWaypointViews: [RouteBadgeView] = []
-    private var routePolylineNorms: [CGPoint] = []
-    private var routeWaypointNorms: [CGPoint] = []
-    private var lastPolylineSignature = ""
-    private var lastWaypointsSignature = ""
 
     private var panGesture: UIPanGestureRecognizer?
     private var pinchGesture: UIPinchGestureRecognizer?
@@ -273,48 +219,12 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
         tileContainer.isUserInteractionEnabled = false
         addSubview(tileContainer)
 
-        routeContainer.isUserInteractionEnabled = false
-        addSubview(routeContainer)
-
-        routeCasingLayer.fillColor = UIColor.clear.cgColor
-        routeCasingLayer.strokeColor = UIColor.white.withAlphaComponent(0.92).cgColor
-        routeCasingLayer.lineWidth = 8.0
-        routeCasingLayer.lineCap = .round
-        routeCasingLayer.lineJoin = .round
-        routeContainer.layer.addSublayer(routeCasingLayer)
-
-        routeStrokeLayer.fillColor = UIColor.clear.cgColor
-        routeStrokeLayer.strokeColor = UIColor(RelocTheme.accent).cgColor
-        routeStrokeLayer.lineWidth = 5.0
-        routeStrokeLayer.lineCap = .round
-        routeStrokeLayer.lineJoin = .round
-        routeContainer.layer.addSublayer(routeStrokeLayer)
-
         pinContainer.isUserInteractionEnabled = false
         addSubview(pinContainer)
 
         pinContainer.addSubview(activePin)
         pendingPin.isHidden = true
         pinContainer.addSubview(pendingPin)
-
-        freehandOverlay.convertPointToCoordinate = { [weak self] pt in
-            guard let self else { return kCLLocationCoordinate2DInvalid }
-            return WebMercatorProjection.toCoordinate(self.normalized(forScreenPoint: pt))
-        }
-        freehandOverlay.convertCoordinateToPoint = { [weak self] coord in
-            guard let self else { return CGPoint(x: CGFloat.nan, y: CGFloat.nan) }
-            return self.screenPoint(for: WebMercatorProjection.toNormalized(coord))
-        }
-        freehandOverlay.onFinishStroke = { [weak self] coords in
-            self?.onFinishFreehandStroke?(coords)
-        }
-        freehandOverlay.onTwoFingerPan = { [weak self] gesture in
-            self?.handlePan(gesture)
-        }
-        freehandOverlay.onTwoFingerPinch = { [weak self] gesture in
-            self?.handlePinch(gesture)
-        }
-        addSubview(freehandOverlay)
 
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
         pan.delegate = self
@@ -341,11 +251,7 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         tileContainer.frame = bounds
-        routeContainer.frame = bounds
-        routeCasingLayer.frame = bounds
-        routeStrokeLayer.frame = bounds
         pinContainer.frame = bounds
-        freehandOverlay.frame = bounds
         renderScene()
         if !hasReportedInitialRegion, bounds.width > 1, bounds.height > 1 {
             hasReportedInitialRegion = true
@@ -411,9 +317,6 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
         startDisplayLink()
     }
 
-    func updateFreehandEndpoints(head: CLLocationCoordinate2D?, tail: CLLocationCoordinate2D?) {
-        freehandOverlay.setContinuationEndpoints(head: head, tail: tail)
-    }
 
     func updatePins(
         active: CLLocationCoordinate2D,
@@ -435,118 +338,6 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
         }
     }
 
-    private static func polylineSignature(for polyline: [CLLocationCoordinate2D]) -> String {
-        guard !polyline.isEmpty else { return "" }
-        var hash: UInt64 = 14695981039346656037
-        let strideStep = max(1, polyline.count / 32)
-        var idx = 0
-        while idx < polyline.count {
-            let c = polyline[idx]
-            let latBits = Int64((c.latitude * 1e5).rounded())
-            let lonBits = Int64((c.longitude * 1e5).rounded())
-            hash = (hash ^ UInt64(bitPattern: latBits)) &* 1099511628211
-            hash = (hash ^ UInt64(bitPattern: lonBits)) &* 1099511628211
-            idx += strideStep
-        }
-        if let last = polyline.last {
-            let latBits = Int64((last.latitude * 1e5).rounded())
-            let lonBits = Int64((last.longitude * 1e5).rounded())
-            hash = (hash ^ UInt64(bitPattern: latBits)) &* 1099511628211
-            hash = (hash ^ UInt64(bitPattern: lonBits)) &* 1099511628211
-        }
-        return "\(polyline.count):\(hash)"
-    }
-
-    func updateRoute(polyline: [CLLocationCoordinate2D], waypoints: [CLLocationCoordinate2D], isRunning: Bool) {
-        routeStrokeLayer.strokeColor = (isRunning ? UIColor(RelocTheme.emerald) : UIColor(RelocTheme.accent)).cgColor
-
-        let polySig = Self.polylineSignature(for: polyline)
-        if polySig != lastPolylineSignature {
-            lastPolylineSignature = polySig
-            routePolylineNorms = polyline.map { WebMercatorProjection.toNormalized($0) }
-        }
-
-        let wpSig = waypoints.map { String(format: "%.5f,%.5f", $0.latitude, $0.longitude) }.joined(separator: ";")
-        if wpSig != lastWaypointsSignature {
-            lastWaypointsSignature = wpSig
-            routeWaypointNorms = waypoints.map { WebMercatorProjection.toNormalized($0) }
-            for v in routeWaypointViews {
-                v.removeFromSuperview()
-            }
-            routeWaypointViews.removeAll()
-            for idx in waypoints.indices {
-                let role: RouteBadgeView.Role
-                if idx == 0 {
-                    role = .start
-                } else if idx == waypoints.count - 1 {
-                    role = .end
-                } else {
-                    role = .via(idx)
-                }
-                let badge = RouteBadgeView(role: role)
-                badge.tag = idx
-                let drag = UILongPressGestureRecognizer(target: self, action: #selector(handleWaypointLongPress(_:)))
-                drag.minimumPressDuration = 0.22
-                drag.allowableMovement = 20
-                badge.addGestureRecognizer(drag)
-                badge.isUserInteractionEnabled = canDragRouteWaypoints
-                pinContainer.insertSubview(badge, belowSubview: activePin)
-                routeWaypointViews.append(badge)
-            }
-            updateWaypointDragInteraction()
-        }
-        layoutPins()
-    }
-
-    private func updateWaypointDragInteraction() {
-        pinContainer.isUserInteractionEnabled = canDragRouteWaypoints
-        for badge in routeWaypointViews {
-            badge.isUserInteractionEnabled = canDragRouteWaypoints
-        }
-    }
-
-    @objc private func handleWaypointLongPress(_ gesture: UILongPressGestureRecognizer) {
-        guard canDragRouteWaypoints, let badge = gesture.view else { return }
-        let idx = badge.tag
-        guard routeWaypointNorms.indices.contains(idx) else { return }
-        let pt = gesture.location(in: self)
-        switch gesture.state {
-        case .began:
-            stopDisplayLink()
-            draggingWaypointIndex = idx
-            draggingWaypointOriginalNorm = routeWaypointNorms[idx]
-            RelocTheme.hapticMedium()
-            UIView.animate(withDuration: 0.14) {
-                badge.transform = CGAffineTransform(scaleX: 1.25, y: 1.25)
-            }
-            badge.center = pt
-        case .changed:
-            badge.center = pt
-            routeWaypointNorms[idx] = normalized(forScreenPoint: pt)
-        case .ended:
-            draggingWaypointIndex = nil
-            draggingWaypointOriginalNorm = nil
-            let norm = normalized(forScreenPoint: pt)
-            routeWaypointNorms[idx] = norm
-            UIView.animate(withDuration: 0.14) {
-                badge.transform = .identity
-            }
-            let coord = WebMercatorProjection.toCoordinate(norm)
-            onMoveRouteWaypoint?(idx, coord)
-        case .cancelled, .failed:
-            draggingWaypointIndex = nil
-            if let orig = draggingWaypointOriginalNorm, routeWaypointNorms.indices.contains(idx) {
-                routeWaypointNorms[idx] = orig
-            }
-            draggingWaypointOriginalNorm = nil
-            UIView.animate(withDuration: 0.14) {
-                badge.transform = .identity
-            }
-            layoutPins()
-        default:
-            break
-        }
-    }
 
     // MARK: - Gestures
 
@@ -639,15 +430,6 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
         setCenter(coord, zoom: min(maxZoom, currentZoom + 1.25), animated: true)
     }
 
-    private func updateGestureModeForFreehand() {
-        // Isolate single-finger touches exclusively inside `freehandOverlay` while preserving
-        // 2-finger pan + pinch zoom forwarded from `freehandOverlay`.
-        freehandOverlay.isDrawingEnabled = isFreehandDrawing
-        panGesture?.isEnabled = !isFreehandDrawing
-        pinchGesture?.isEnabled = !isFreehandDrawing
-        doubleTapGesture?.isEnabled = !isFreehandDrawing
-        singleTapGesture?.isEnabled = !isFreehandDrawing
-    }
 
     @objc private func handleSingleTap(_ gesture: UITapGestureRecognizer) {
         let pt = gesture.location(in: self)
@@ -782,7 +564,7 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
                 let nextScreenX = Double(bounds.midX) + (nextNormX - centerNorm.x) * worldPixels
                 let nextScreenY = Double(bounds.midY) + (nextNormY - centerNorm.y) * worldPixels
                 // Snap both tile edges to exact device pixels so tiles meet seamlessly with
-                // sub-pixel (<0.33pt) geometric alignment relative to pins and route polylines.
+                // sub-pixel (<0.33pt) geometric alignment relative to pins.
                 let x0 = floor(screenX * pixelScale) / pixelScale
                 let y0 = floor(screenY * pixelScale) / pixelScale
                 let x1 = ceil(nextScreenX * pixelScale) / pixelScale
@@ -841,26 +623,6 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
     private func layoutPins() {
         guard bounds.width > 1, bounds.height > 1 else { return }
 
-        if routePolylineNorms.count >= 2 {
-            let path = CGMutablePath()
-            let firstPt = screenPoint(for: routePolylineNorms[0])
-            path.move(to: firstPt)
-            for idx in 1..<routePolylineNorms.count {
-                path.addLine(to: screenPoint(for: routePolylineNorms[idx]))
-            }
-            routeCasingLayer.path = path
-            routeStrokeLayer.path = path
-        } else {
-            routeCasingLayer.path = nil
-            routeStrokeLayer.path = nil
-        }
-
-        for (idx, norm) in routeWaypointNorms.enumerated() where idx < routeWaypointViews.count {
-            if idx == draggingWaypointIndex { continue }
-            let pt = screenPoint(for: norm)
-            routeWaypointViews[idx].center = pt
-        }
-
         if showActivePin {
             let activePt = screenPoint(for: WebMercatorProjection.toNormalized(activeCoord))
             if activePin.isDirectional {
@@ -873,10 +635,6 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
         if let pending = pendingCoord {
             let pendingPt = screenPoint(for: WebMercatorProjection.toNormalized(pending))
             pendingPin.center = CGPoint(x: pendingPt.x, y: pendingPt.y - pendingPin.bounds.height / 2.0)
-        }
-
-        if isFreehandDrawing {
-            freehandOverlay.refreshAnchorOverlay()
         }
     }
 
@@ -1105,63 +863,5 @@ private final class MapPinView: UIView {
                 rotatableContainer.transform = CGAffineTransform(rotationAngle: radians)
             }
         }
-    }
-}
-
-private final class RouteBadgeView: UIView {
-    enum Role {
-        case start
-        case via(Int)
-        case end
-    }
-
-    init(role: Role) {
-        let size: CGFloat
-        switch role {
-        case .start, .end: size = 28
-        case .via: size = 22
-        }
-        super.init(frame: CGRect(x: 0, y: 0, width: size, height: size))
-        isUserInteractionEnabled = false
-        layer.cornerRadius = size / 2.0
-        layer.borderWidth = 2.0
-        layer.borderColor = UIColor.white.cgColor
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.25
-        layer.shadowRadius = 4
-        layer.shadowOffset = CGSize(width: 0, height: 2)
-
-        switch role {
-        case .start:
-            backgroundColor = UIColor(RelocTheme.emerald)
-            let img = UIImageView(frame: bounds)
-            img.image = UIImage(systemName: "flag.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .bold))
-            img.tintColor = .white
-            img.contentMode = .center
-            addSubview(img)
-        case .end:
-            backgroundColor = UIColor(RelocTheme.crimson)
-            let img = UIImageView(frame: bounds)
-            img.image = UIImage(systemName: "flag.checkered", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .bold))
-            img.tintColor = .white
-            img.contentMode = .center
-            addSubview(img)
-        case .via(let number):
-            backgroundColor = UIColor(RelocTheme.accent)
-            let lbl = UILabel(frame: bounds)
-            lbl.text = "\(number)"
-            lbl.textColor = .white
-            lbl.font = UIFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
-            lbl.textAlignment = .center
-            addSubview(lbl)
-        }
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.insetBy(dx: -10, dy: -10).contains(point)
     }
 }

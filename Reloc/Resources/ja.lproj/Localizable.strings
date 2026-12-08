@@ -234,18 +234,18 @@
 /* Backup & Migration (JSON) */
 "settings.section.backup" = "バックアップと移行";
 "settings.backup.footer" = "保存済みの場所とルートをすべてJSON形式で書き出し、機種変更や共有に利用できます。読み込み時は重複を自動で除外して安全に統合します。GPXファイルの読み込みにも対応しています。";
-"backup.action.export" = "場所とルートを書き出す（JSON）";
+"backup.action.export" = "お気に入りを書き出す（JSON バックアップ）";
 "backup.action.import" = "バックアップを読み込む（JSON）";
-"backup.action.import_any" = "バックアップ／GPXを読み込む";
-"backup.export.summary" = "場所 %d件 · ルート %d件";
-"backup.import.subtitle" = "Reloc JSONバックアップ・GPXファイル対応";
-"backup.import.success" = "読み込み完了：場所 %d件、ルート %d件を追加しました。";
-"backup.import.success_with_updates" = "読み込み完了：場所 %d件、ルート %d件を追加（%d件を更新）しました。";
+"backup.action.import_any" = "JSON バックアップを読み込む";
+"backup.export.summary" = "お気に入り %d件";
+"backup.import.subtitle" = "Reloc JSONバックアップに対応";
+"backup.import.success" = "読み込み完了：お気に入りを %d件追加しました。";
+"backup.import.success_with_updates" = "読み込み完了：お気に入りを %d件追加しました（%d件更新）。";
 "backup.error.unreadable" = "選択したバックアップファイルを読み込めませんでした。";
 "backup.error.too_large" = "バックアップファイルのサイズが上限（20 MB）を超えています。";
 "backup.error.invalid_format" = "無効なJSONバックアップ形式です：%@";
-"backup.error.empty" = "このバックアップファイルに有効な場所またはルートが含まれていません。";
-"backup.error.nothing_to_export" = "書き出せる保存済みの場所またはルートがありません。";
+"backup.error.empty" = "このバックアップファイルに有効なお気に入りが含まれていません。";
+"backup.error.nothing_to_export" = "書き出せるお気に入りがありません。";
 
 /* Starter Favorites */
 "favorite.tokyo_station.name" = "東京駅";

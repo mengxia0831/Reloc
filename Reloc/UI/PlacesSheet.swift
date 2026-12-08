@@ -26,121 +26,12 @@ enum FavoriteGroupColor {
     }
 }
 
-/// Crisp miniature vector preview of a saved or planned route polyline (with start/finish markers).
-struct RoutePolylineThumbnail: View {
-    let points: [RoutePoint]
-    let isFreehand: Bool
-    let isClosedLoop: Bool
-    var size: CGFloat = 48
 
-    private var strokeColor: Color {
-        if isClosedLoop { return RelocTheme.emerald }
-        return isFreehand ? Color(red: 0.48, green: 0.36, blue: 0.95) : RelocTheme.accent
-    }
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(strokeColor.opacity(0.10))
-
-            Canvas { context, canvasSize in
-                // Subtle map-style reference grid
-                let step = canvasSize.width / 3.0
-                var gridPath = Path()
-                for idx in 1...2 {
-                    let pos = CGFloat(idx) * step
-                    gridPath.move(to: CGPoint(x: pos, y: 4))
-                    gridPath.addLine(to: CGPoint(x: pos, y: canvasSize.height - 4))
-                    gridPath.move(to: CGPoint(x: 4, y: pos))
-                    gridPath.addLine(to: CGPoint(x: canvasSize.width - 4, y: pos))
-                }
-                context.stroke(gridPath, with: .color(strokeColor.opacity(0.12)), lineWidth: 0.6)
-
-                guard points.count >= 2 else { return }
-
-                // Project WGS-84 coordinates into local equirectangular space for true aspect ratio.
-                let refLat = points[0].latitude
-                let cosLat = max(0.05, cos(refLat * .pi / 180.0))
-                let strideStep = max(1, points.count / 90)
-                var projected: [CGPoint] = []
-                projected.reserveCapacity(min(points.count, 96))
-                var idx = 0
-                while idx < points.count {
-                    let pt = points[idx]
-                    projected.append(CGPoint(x: pt.longitude * cosLat, y: -pt.latitude))
-                    idx += strideStep
-                }
-                if let last = points.last {
-                    let lastProj = CGPoint(x: last.longitude * cosLat, y: -last.latitude)
-                    if projected.last != lastProj {
-                        projected.append(lastProj)
-                    }
-                }
-
-                guard let firstP = projected.first else { return }
-                var minX = firstP.x, maxX = firstP.x
-                var minY = firstP.y, maxY = firstP.y
-                for p in projected {
-                    minX = min(minX, p.x); maxX = max(maxX, p.x)
-                    minY = min(minY, p.y); maxY = max(maxY, p.y)
-                }
-
-                let inset: CGFloat = 9.0
-                let drawW = max(1.0, canvasSize.width - inset * 2)
-                let drawH = max(1.0, canvasSize.height - inset * 2)
-                let spanX = max(maxX - minX, 1e-6)
-                let spanY = max(maxY - minY, 1e-6)
-                let scale = min(drawW / spanX, drawH / spanY)
-                let offsetX = (canvasSize.width - spanX * scale) * 0.5
-                let offsetY = (canvasSize.height - spanY * scale) * 0.5
-
-                func mapPoint(_ p: CGPoint) -> CGPoint {
-                    CGPoint(
-                        x: offsetX + (p.x - minX) * scale,
-                        y: offsetY + (p.y - minY) * scale
-                    )
-                }
-
-                var routePath = Path()
-                let mappedStart = mapPoint(projected[0])
-                routePath.move(to: mappedStart)
-                for i in 1..<projected.count {
-                    routePath.addLine(to: mapPoint(projected[i]))
-                }
-
-                let style = StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round)
-                context.stroke(routePath, with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round))
-                context.stroke(routePath, with: .color(strokeColor), style: style)
-
-                // Start dot (emerald) & finish dot (crimson, unless closed loop)
-                let startRect = CGRect(x: mappedStart.x - 3.0, y: mappedStart.y - 3.0, width: 6.0, height: 6.0)
-                context.fill(Path(ellipseIn: startRect), with: .color(RelocTheme.emerald))
-                context.stroke(Path(ellipseIn: startRect), with: .color(.white), lineWidth: 1.0)
-
-                if !isClosedLoop, let lastP = projected.last {
-                    let mappedEnd = mapPoint(lastP)
-                    let endRect = CGRect(x: mappedEnd.x - 3.0, y: mappedEnd.y - 3.0, width: 6.0, height: 6.0)
-                    context.fill(Path(ellipseIn: endRect), with: .color(RelocTheme.crimson))
-                    context.stroke(Path(ellipseIn: endRect), with: .color(.white), lineWidth: 1.0)
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(strokeColor.opacity(0.24), lineWidth: 0.8)
-        )
-    }
-}
-
-// MARK: - Places & Routes Sheet
+// MARK: - Places Sheet
 
 struct PlacesSheet: View {
     @ObservedObject var viewModel: RelocViewModel
     let onSelect: (CLLocationCoordinate2D) -> Void
-    let onImportGPX: () -> Void
-    let onExportGPX: (SavedRoute) -> Void
-    let onExportFavoriteGPX: (FavoriteLocation) -> Void
     let onExportBackup: () -> Void
     let onImportBackup: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -155,14 +46,8 @@ struct PlacesSheet: View {
     @State private var newFavoriteGroup = ""
     @State private var newFavoriteNote = ""
 
-    @State private var isQuickSaveRouteExpanded = false
-    @State private var newRouteName = ""
-
     @State private var editingFavorite: FavoriteLocation?
-    @State private var renamingRoute: SavedRoute?
-    @State private var renameText = ""
     @State private var copiedItemID: UUID?
-    @State private var pendingStopAndLoadRoute: SavedRoute?
 
     private var normalizedQuery: String {
         searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -185,14 +70,6 @@ struct PlacesSheet: View {
         }
     }
 
-    private var filteredRoutes: [SavedRoute] {
-        guard !normalizedQuery.isEmpty else { return viewModel.savedRoutes }
-        return viewModel.savedRoutes.filter {
-            $0.name.localizedCaseInsensitiveContains(normalizedQuery)
-                || $0.preset.title.localizedCaseInsensitiveContains(normalizedQuery)
-                || $0.loopMode.title.localizedCaseInsensitiveContains(normalizedQuery)
-        }
-    }
 
     private var filteredRecents: [RecentLocation] {
         guard !normalizedQuery.isEmpty else { return viewModel.recents }
@@ -202,20 +79,6 @@ struct PlacesSheet: View {
         }
     }
 
-    private var defaultCurrentRouteName: String {
-        if let imported = viewModel.importedRouteTitle, !imported.isEmpty {
-            return imported
-        }
-        if viewModel.isCurrentRouteFreehand {
-            return "\(L10n.tr("route.creation.freehand")) \(RouteGeometry.formatDistance(viewModel.plannedRouteDistanceMeters))"
-        }
-        if let first = viewModel.routeWaypoints.first?.name,
-           let last = viewModel.routeWaypoints.last?.name,
-           first != last {
-            return "\(first) → \(last)"
-        }
-        return "\(viewModel.routePreset.title) \(RouteGeometry.formatDistance(viewModel.plannedRouteDistanceMeters))"
-    }
 
     var body: some View {
         NavigationStack {
@@ -225,8 +88,6 @@ struct PlacesSheet: View {
                 List {
                     if tab == 0 {
                         favoritesTabContent
-                    } else if tab == 1 {
-                        routesTabContent
                     } else {
                         recentsTabContent
                     }
@@ -254,23 +115,9 @@ struct PlacesSheet: View {
                         } label: {
                             Label(L10n.tr("backup.action.import"), systemImage: "square.and.arrow.down")
                         }
-                        if !viewModel.isRouteSessionActive {
-                            Divider()
-                            Button {
-                                dismiss()
-                                onImportGPX()
-                            } label: {
-                                Label(L10n.tr("gpx.action.import"), systemImage: "map")
-                            }
-                        }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
-                }
-            }
-            .onAppear {
-                if viewModel.controlMode == .route {
-                    tab = 1
                 }
             }
             .relocOnChange(of: viewModel.favoriteGroups) { groups in
@@ -283,40 +130,6 @@ struct PlacesSheet: View {
             .sheet(item: $editingFavorite) { fav in
                 FavoriteEditorSheet(viewModel: viewModel, favorite: fav)
             }
-            .alert(L10n.tr("places.rename.title"), isPresented: Binding(
-                get: { renamingRoute != nil },
-                set: { if !$0 { renamingRoute = nil } }
-            )) {
-                TextField(L10n.tr("places.rename.placeholder"), text: $renameText)
-                Button(L10n.tr("common.cancel"), role: .cancel) {
-                    renamingRoute = nil
-                }
-                Button(L10n.tr("common.save")) {
-                    if let route = renamingRoute {
-                        viewModel.renameSavedRoute(id: route.id, newName: renameText)
-                    }
-                    renamingRoute = nil
-                }
-            }
-            .alert(
-                L10n.tr("places.routes.switch_confirm.title"),
-                isPresented: Binding(
-                    get: { pendingStopAndLoadRoute != nil },
-                    set: { if !$0 { pendingStopAndLoadRoute = nil } }
-                ),
-                presenting: pendingStopAndLoadRoute
-            ) { route in
-                Button(L10n.tr("common.cancel"), role: .cancel) {
-                    pendingStopAndLoadRoute = nil
-                }
-                Button(L10n.tr("places.routes.switch_confirm.action"), role: .destructive) {
-                    pendingStopAndLoadRoute = nil
-                    viewModel.stopAndRestore()
-                    loadRouteImmediately(route)
-                }
-            } message: { route in
-                Text(L10n.format("places.routes.switch_confirm.message", route.name))
-            }
         }
     }
 
@@ -326,8 +139,7 @@ struct PlacesSheet: View {
         VStack(spacing: 8) {
             Picker(L10n.tr("places.picker"), selection: $tab) {
                 Text(L10n.format("places.tab.favorites", viewModel.favorites.count)).tag(0)
-                Text(L10n.format("places.tab.routes", viewModel.savedRoutes.count)).tag(1)
-                Text(L10n.format("places.tab.recents", viewModel.recents.count)).tag(2)
+                Text(L10n.format("places.tab.recents", viewModel.recents.count)).tag(1)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
@@ -615,28 +427,12 @@ struct PlacesSheet: View {
 
     private func selectFavorite(_ fav: FavoriteLocation) {
         RelocTheme.hapticLight()
-        if viewModel.controlMode == .route && !viewModel.isRouteSessionActive {
-            if viewModel.routeCreationMode == .freehand {
-                onSelect(viewModel.toMapCoordinate(CLLocationCoordinate2D(latitude: fav.latitude, longitude: fav.longitude)))
-            } else {
-                viewModel.addRouteWaypointWGS(
-                    RoutePoint(latitude: fav.latitude, longitude: fav.longitude, altitude: fav.altitude),
-                    name: fav.name
-                )
-                if let last = viewModel.routeMapWaypointCoordinates.last {
-                    onSelect(last)
-                }
-            }
-        } else if viewModel.isJoystickSessionActive {
-            onSelect(viewModel.toMapCoordinate(CLLocationCoordinate2D(latitude: fav.latitude, longitude: fav.longitude)))
-        } else {
-            viewModel.selectWGSLocation(
-                TargetLocation(latitude: fav.latitude, longitude: fav.longitude, altitude: fav.altitude),
-                name: fav.name,
-                address: fav.subtitle
-            )
-            onSelect(viewModel.pendingMapCoordinate ?? viewModel.activeMapCoordinate)
-        }
+        viewModel.selectWGSLocation(
+            TargetLocation(latitude: fav.latitude, longitude: fav.longitude, altitude: fav.altitude),
+            name: fav.name,
+            address: fav.subtitle
+        )
+        onSelect(viewModel.pendingMapCoordinate ?? viewModel.activeMapCoordinate)
         dismiss()
     }
 
@@ -732,12 +528,7 @@ struct PlacesSheet: View {
                 Button {
                     selectFavorite(fav)
                 } label: {
-                    Label(
-                        viewModel.controlMode == .route && !viewModel.isRouteSessionActive
-                            ? L10n.tr("places.action.add_waypoint")
-                            : L10n.tr("places.action.locate"),
-                        systemImage: viewModel.controlMode == .route && !viewModel.isRouteSessionActive ? "plus.circle" : "location.fill"
-                    )
+                    Label(L10n.tr("places.action.locate"), systemImage: "location.fill")
                 }
                 Button {
                     editingFavorite = fav
@@ -748,12 +539,6 @@ struct PlacesSheet: View {
                     copyCoordinates(id: fav.id, name: fav.name, lat: fav.latitude, lon: fav.longitude, alt: fav.altitude)
                 } label: {
                     Label(L10n.tr("places.action.copy_coords"), systemImage: "doc.on.doc")
-                }
-                Button {
-                    dismiss()
-                    onExportFavoriteGPX(fav)
-                } label: {
-                    Label(L10n.tr("gpx.action.export"), systemImage: "square.and.arrow.up")
                 }
                 Divider()
                 Button(role: .destructive) {
@@ -784,371 +569,9 @@ struct PlacesSheet: View {
                 Label(L10n.tr("places.action.edit"), systemImage: "pencil")
             }
             .tint(.orange)
-            Button {
-                dismiss()
-                onExportFavoriteGPX(fav)
-            } label: {
-                Label(L10n.tr("gpx.action.export_short"), systemImage: "square.and.arrow.up")
-            }
-            .tint(RelocTheme.accent)
         }
     }
 
-    // MARK: - Tab 1: Routes
-
-    @ViewBuilder
-    private var routesTabContent: some View {
-        if viewModel.snapshot.isRunning {
-            Section {
-                HStack(spacing: 8) {
-                    Image(systemName: "info.circle.fill")
-                        .foregroundStyle(RelocTheme.amber)
-                    Text(L10n.tr("places.routes.running_hint"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 2)
-            }
-        }
-        if !viewModel.isRouteSessionActive || (viewModel.plannedRoutePoints.count >= 2 && !viewModel.isPlanningRoute) {
-            Section {
-                if viewModel.plannedRoutePoints.count >= 2 && !viewModel.isPlanningRoute {
-                    quickSaveCurrentRouteCard
-                }
-                if !viewModel.isRouteSessionActive {
-                    Button {
-                        RelocTheme.hapticLight()
-                        dismiss()
-                        onImportGPX()
-                    } label: {
-                        HStack(spacing: 11) {
-                            SettingsIconBadge(systemName: "square.and.arrow.down", color: RelocTheme.accent)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(L10n.tr("gpx.action.import"))
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                Text(L10n.tr("places.gpx.import_subtitle"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.forward")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                    .tint(.primary)
-                }
-            }
-        }
-
-        Section {
-            if filteredRoutes.isEmpty {
-                emptyStateRow(
-                    icon: normalizedQuery.isEmpty ? "point.filled.topleft.down.curvedto.point.bottomright.up" : "magnifyingglass",
-                    title: normalizedQuery.isEmpty ? L10n.tr("places.routes.empty") : L10n.tr("places.search.empty")
-                )
-            } else {
-                ForEach(filteredRoutes) { route in
-                    savedRouteRow(route)
-                }
-            }
-        } header: {
-            HStack {
-                Text(L10n.tr("places.routes.header"))
-                Spacer()
-                Text("\(filteredRoutes.count)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var quickSaveCurrentRouteCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 11) {
-                RoutePolylineThumbnail(
-                    points: viewModel.plannedRoutePoints,
-                    isFreehand: viewModel.isCurrentRouteFreehand,
-                    isClosedLoop: viewModel.routeLoopMode == .loop,
-                    size: 44
-                )
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.tr("places.routes.save_current"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text("\(viewModel.routePreset.title) · \(RouteGeometry.formatDistance(viewModel.plannedRouteDistanceMeters)) · \(viewModel.routeLoopMode.title)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 4)
-
-                Button {
-                    RelocTheme.hapticLight()
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        if !isQuickSaveRouteExpanded {
-                            if newRouteName.isEmpty {
-                                newRouteName = defaultCurrentRouteName
-                            }
-                            isQuickSaveRouteExpanded = true
-                        } else {
-                            isQuickSaveRouteExpanded = false
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: isQuickSaveRouteExpanded ? "chevron.up" : "bookmark.fill")
-                            .font(.system(size: 10, weight: .bold))
-                        Text(isQuickSaveRouteExpanded ? L10n.tr("common.cancel") : L10n.tr("common.save"))
-                            .font(.caption.weight(.bold))
-                    }
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 6)
-                    .background(
-                        isQuickSaveRouteExpanded ? Color.secondary.opacity(0.14) : RelocTheme.emerald,
-                        in: Capsule()
-                    )
-                    .foregroundStyle(isQuickSaveRouteExpanded ? Color.primary : Color.white)
-                }
-                .buttonStyle(.plain)
-            }
-
-            if isQuickSaveRouteExpanded {
-                Divider()
-                HStack(spacing: 8) {
-                    TextField(L10n.tr("route.save.placeholder"), text: $newRouteName)
-                        .font(.subheadline)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    let trimmed = newRouteName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    Button {
-                        viewModel.saveCurrentRoute(name: trimmed)
-                        newRouteName = ""
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            isQuickSaveRouteExpanded = false
-                        }
-                        RelocTheme.hapticSuccess()
-                    } label: {
-                        Text(L10n.tr("common.save"))
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(trimmed.isEmpty ? Color.secondary.opacity(0.3) : RelocTheme.emerald, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            .foregroundStyle(.white)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(trimmed.isEmpty)
-                }
-            }
-        }
-        .padding(.vertical, 2)
-    }
-
-    private func routeSpeedOrPaceText(_ route: SavedRoute) -> String {
-        if (route.preset == .walking || route.preset == .running),
-           let pace = RouteGeometry.formatPacePerKm(route.speedMetersPerSecond) {
-            return pace
-        }
-        return RouteGeometry.formatSpeedKmh(route.speedMetersPerSecond)
-    }
-
-    private func routeGoalBadgeText(_ route: SavedRoute) -> String? {
-        if let dist = route.targetDistanceMeters, dist >= 200.0 {
-            return L10n.format("route.goal.chip.distance", dist / 1000.0)
-        }
-        if let laps = route.targetLaps, laps >= 1, route.loopMode != .once {
-            return L10n.format("route.goal.chip.laps", laps)
-        }
-        return nil
-    }
-
-    private func loadRoute(_ route: SavedRoute) {
-        if viewModel.snapshot.isRunning {
-            RelocTheme.hapticMedium()
-            pendingStopAndLoadRoute = route
-            return
-        }
-        loadRouteImmediately(route)
-    }
-
-    private func loadRouteImmediately(_ route: SavedRoute) {
-        RelocTheme.hapticLight()
-        viewModel.loadSavedRoute(route)
-        if let first = viewModel.routeMapWaypointCoordinates.first ?? viewModel.routeMapPolylineCoordinates.first {
-            onSelect(first)
-        }
-        dismiss()
-    }
-
-    private func savedRouteRow(_ route: SavedRoute) -> some View {
-        let eta = RouteGeometry.formatETA(seconds: route.totalDistanceMeters / max(0.3, route.speedMetersPerSecond))
-        let typeTint: Color = route.isFreehand ? Color(red: 0.48, green: 0.36, blue: 0.95) : RelocTheme.accent
-
-        return HStack(spacing: 12) {
-            Button {
-                loadRoute(route)
-            } label: {
-                HStack(spacing: 12) {
-                    RoutePolylineThumbnail(
-                        points: route.points,
-                        isFreehand: route.isFreehand,
-                        isClosedLoop: route.loopMode == .loop,
-                        size: 50
-                    )
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(route.name)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-
-                            Text(route.isFreehand ? L10n.tr("route.creation.freehand") : L10n.tr("route.creation.road"))
-                                .font(.system(size: 9.5, weight: .semibold))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1.5)
-                                .background(typeTint.opacity(0.13), in: Capsule())
-                                .foregroundStyle(typeTint)
-                                .lineLimit(1)
-                        }
-
-                        HStack(spacing: 5) {
-                            HStack(spacing: 3) {
-                                Image(systemName: route.preset.systemImage)
-                                    .font(.system(size: 10, weight: .semibold))
-                                Text(route.preset.title)
-                                    .fixedSize(horizontal: true, vertical: false)
-                            }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
-                            Text("·")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-
-                            Text(RouteGeometry.formatDistance(route.totalDistanceMeters))
-                                .font(.caption.monospacedDigit().weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .fixedSize(horizontal: true, vertical: false)
-
-                            Text("·")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-
-                            Text(routeSpeedOrPaceText(route))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                        }
-
-                        HStack(spacing: 5) {
-                            routeMetaChip(
-                                icon: route.loopMode.systemImage,
-                                text: route.loopMode.title,
-                                tint: route.loopMode == .loop ? RelocTheme.emerald : .secondary
-                            )
-                            routeMetaChip(
-                                icon: "clock",
-                                text: eta,
-                                tint: .secondary
-                            )
-                            if let goalText = routeGoalBadgeText(route) {
-                                routeMetaChip(
-                                    icon: "flag.checkered",
-                                    text: goalText,
-                                    tint: RelocTheme.amber
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Menu {
-                Button {
-                    loadRoute(route)
-                } label: {
-                    Label(L10n.tr("places.action.load_route"), systemImage: "play.circle")
-                }
-                Button {
-                    dismiss()
-                    onExportGPX(route)
-                } label: {
-                    Label(L10n.tr("gpx.action.export"), systemImage: "square.and.arrow.up")
-                }
-                Button {
-                    renameText = route.name
-                    renamingRoute = route
-                } label: {
-                    Label(L10n.tr("common.rename"), systemImage: "pencil")
-                }
-                Divider()
-                Button(role: .destructive) {
-                    viewModel.deleteSavedRoute(id: route.id)
-                } label: {
-                    Label(L10n.tr("common.delete"), systemImage: "trash")
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(uiColor: .secondaryLabel))
-                    .frame(width: 30, height: 30)
-                    .background(Color(uiColor: .tertiarySystemGroupedBackground), in: Circle())
-            }
-            .tint(.primary)
-            .buttonStyle(.plain)
-        }
-        .padding(.vertical, 4)
-        .swipeActions(edge: .trailing) {
-            Button(role: .destructive) {
-                viewModel.deleteSavedRoute(id: route.id)
-            } label: {
-                Label(L10n.tr("common.delete"), systemImage: "trash")
-            }
-            Button {
-                renameText = route.name
-                renamingRoute = route
-            } label: {
-                Label(L10n.tr("common.rename"), systemImage: "pencil")
-            }
-            .tint(.orange)
-            Button {
-                dismiss()
-                onExportGPX(route)
-            } label: {
-                Label(L10n.tr("gpx.action.export_short"), systemImage: "square.and.arrow.up")
-            }
-            .tint(RelocTheme.accent)
-        }
-    }
-
-    private func routeMetaChip(icon: String, text: String, tint: Color) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: icon)
-                .font(.system(size: 8.5, weight: .semibold))
-            Text(text)
-                .font(.system(size: 10, weight: .medium))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(tint.opacity(0.11), in: Capsule())
-        .foregroundStyle(tint)
-    }
 
     @MainActor
     private static var cachedRelativeFormatter: (localeID: String, formatter: RelativeDateTimeFormatter)?
@@ -1207,28 +630,12 @@ struct PlacesSheet: View {
 
     private func selectRecent(_ item: RecentLocation) {
         RelocTheme.hapticLight()
-        if viewModel.controlMode == .route && !viewModel.isRouteSessionActive {
-            if viewModel.routeCreationMode == .freehand {
-                onSelect(viewModel.toMapCoordinate(CLLocationCoordinate2D(latitude: item.latitude, longitude: item.longitude)))
-            } else {
-                viewModel.addRouteWaypointWGS(
-                    RoutePoint(latitude: item.latitude, longitude: item.longitude, altitude: item.altitude),
-                    name: item.name
-                )
-                if let last = viewModel.routeMapWaypointCoordinates.last {
-                    onSelect(last)
-                }
-            }
-        } else if viewModel.isJoystickSessionActive {
-            onSelect(viewModel.toMapCoordinate(CLLocationCoordinate2D(latitude: item.latitude, longitude: item.longitude)))
-        } else {
-            viewModel.selectWGSLocation(
-                TargetLocation(latitude: item.latitude, longitude: item.longitude, altitude: item.altitude),
-                name: item.name,
-                address: item.subtitle
-            )
-            onSelect(viewModel.pendingMapCoordinate ?? viewModel.activeMapCoordinate)
-        }
+        viewModel.selectWGSLocation(
+            TargetLocation(latitude: item.latitude, longitude: item.longitude, altitude: item.altitude),
+            name: item.name,
+            address: item.subtitle
+        )
+        onSelect(viewModel.pendingMapCoordinate ?? viewModel.activeMapCoordinate)
         dismiss()
     }
 

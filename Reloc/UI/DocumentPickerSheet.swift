@@ -4,28 +4,12 @@ import UniformTypeIdentifiers
 
 /// File categories selectable via the native UIKit `UIDocumentPickerViewController`.
 enum DocumentImportKind: Sendable {
-    case gpx
-    case backupOrGPX
+    case backup
 
     var contentTypes: [UTType] {
-        var types: [UTType] = []
-        func appendUnique(_ type: UTType?) {
-            guard let type, !types.contains(type) else { return }
-            types.append(type)
-        }
-        switch self {
-        case .gpx:
-            appendUnique(.relocGPX)
-            appendUnique(UTType(filenameExtension: "gpx"))
-            appendUnique(.xml)
-            appendUnique(.data)
-        case .backupOrGPX:
-            appendUnique(.json)
-            appendUnique(UTType(filenameExtension: "json"))
-            appendUnique(.relocGPX)
-            appendUnique(UTType(filenameExtension: "gpx"))
-            appendUnique(.xml)
-            appendUnique(.data)
+        var types: [UTType] = [.json]
+        if let legacyJSON = UTType(filenameExtension: "json") {
+            types.append(legacyJSON)
         }
         return types
     }

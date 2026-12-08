@@ -234,18 +234,18 @@
 /* Backup & Migration (JSON) */
 "settings.section.backup" = "Backup & Migration";
 "settings.backup.footer" = "Export all saved places and routes as a JSON backup for device transfer or sharing. Importing merges items safely without duplicates; you can also import GPX tracks directly here.";
-"backup.action.export" = "Export Places & Routes (JSON)";
+"backup.action.export" = "Export Favorites (JSON Backup)";
 "backup.action.import" = "Import Backup (JSON)";
-"backup.action.import_any" = "Import Backup or GPX";
-"backup.export.summary" = "%d places · %d routes";
-"backup.import.subtitle" = "Supports Reloc JSON backups & GPX files";
-"backup.import.success" = "Import complete: added %d places and %d routes.";
-"backup.import.success_with_updates" = "Import complete: added %d places and %d routes (%d updated).";
+"backup.action.import_any" = "Import JSON Backup";
+"backup.export.summary" = "%d places";
+"backup.import.subtitle" = "Supports Reloc JSON backups";
+"backup.import.success" = "Import complete: added %d places.";
+"backup.import.success_with_updates" = "Import complete: added %d places (%d updated).";
 "backup.error.unreadable" = "Unable to read the selected backup file.";
 "backup.error.too_large" = "Backup file exceeds the 20 MB size limit.";
 "backup.error.invalid_format" = "Invalid backup JSON format: %@";
-"backup.error.empty" = "No valid places or routes found in this backup file.";
-"backup.error.nothing_to_export" = "No saved places or routes available to export yet.";
+"backup.error.empty" = "No valid places found in this backup file.";
+"backup.error.nothing_to_export" = "No saved places available to export yet.";
 
 /* Starter Favorites */
 "favorite.tokyo_station.name" = "Tokyo Station";

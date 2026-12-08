@@ -234,18 +234,18 @@
 /* Backup & Migration (JSON) */
 "settings.section.backup" = "النسخ الاحتياطي والترحيل";
 "settings.backup.footer" = "صدّر جميع الأماكن والمسارات المحفوظة كنسخة احتياطية JSON لنقل الجهاز أو المشاركة. يدمج الاستيراد العناصر بأمان دون تكرار؛ يمكنك أيضًا استيراد مسارات GPX مباشرة هنا.";
-"backup.action.export" = "تصدير الأماكن والمسارات (JSON)";
+"backup.action.export" = "تصدير المفضلة (نسخة JSON احتياطية)";
 "backup.action.import" = "استيراد نسخة احتياطية (JSON)";
-"backup.action.import_any" = "استيراد نسخة احتياطية أو GPX";
-"backup.export.summary" = "%d أماكن · %d مسارات";
-"backup.import.subtitle" = "يدعم نسخ Reloc الاحتياطية JSON وملفات GPX";
-"backup.import.success" = "اكتمل الاستيراد: أُضيف %d مكان و%d مسار.";
-"backup.import.success_with_updates" = "اكتمل الاستيراد: أُضيف %d مكان و%d مسار (%d محدّث).";
+"backup.action.import_any" = "استيراد نسخة JSON احتياطية";
+"backup.export.summary" = "%d من المفضلة";
+"backup.import.subtitle" = "يدعم نسخ Reloc الاحتياطية بصيغة JSON";
+"backup.import.success" = "اكتمل الاستيراد: تمت إضافة %d من الأماكن المفضلة.";
+"backup.import.success_with_updates" = "اكتمل الاستيراد: تمت إضافة %d من الأماكن المفضلة (%d محدّث).";
 "backup.error.unreadable" = "تعذّر قراءة ملف النسخة الاحتياطية المحدد.";
 "backup.error.too_large" = "يتجاوز ملف النسخة الاحتياطية حد الحجم البالغ 20 ميجابايت.";
 "backup.error.invalid_format" = "صيغة JSON للنسخة الاحتياطية غير صالحة: %@";
-"backup.error.empty" = "لم يُعثر على أماكن أو مسارات صالحة في ملف النسخة الاحتياطية هذا.";
-"backup.error.nothing_to_export" = "لا توجد أماكن أو مسارات محفوظة للتصدير بعد.";
+"backup.error.empty" = "لا يحتوي ملف النسخة الاحتياطية على أماكن مفضلة صالحة.";
+"backup.error.nothing_to_export" = "لا توجد أماكن مفضلة قابلة للتصدير.";
 
 /* Starter Favorites */
 "favorite.tokyo_station.name" = "محطة طوكيو";

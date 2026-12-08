@@ -302,16 +302,6 @@ public final class CredentialStore {
         static let mapSource = "reloc.mapSource"
         static let favorites = "reloc.favorites"
         static let recents = "reloc.recents"
-        static let savedRoutes = "reloc.savedRoutes"
-        static let routePreset = "reloc.routePreset"
-        static let routeSpeed = "reloc.routeSpeed"
-        static let routeLoopMode = "reloc.routeLoopMode"
-        static let routeRealisticMotion = "reloc.routeRealisticMotion"
-        static let routeStopGoalKind = "reloc.routeStopGoalKind"
-        static let routeTargetDistanceKm = "reloc.routeTargetDistanceKm"
-        static let routeTargetLaps = "reloc.routeTargetLaps"
-        static let routeBriefStops = "reloc.routeBriefStops"
-        static let joystickSpeed = "reloc.joystickSpeed"
         static let refreshCountdownPreset = "reloc.refreshCountdownPreset"
         static let interruptedSession = "reloc.interruptedSession"
         static let lastRealLocation = "reloc.lastRealLocation"
@@ -395,67 +385,6 @@ public final class CredentialStore {
         }
     }
 
-    // MARK: - Trajectory Settings & Saved Routes
-
-    public var routePreset: RouteTransportPreset {
-        get { defaults.string(forKey: Keys.routePreset).flatMap(RouteTransportPreset.init) ?? .walking }
-        set { defaults.set(newValue.rawValue, forKey: Keys.routePreset) }
-    }
-
-    public var routeSpeedMps: Double {
-        get {
-            let v = defaults.double(forKey: Keys.routeSpeed)
-            return v >= 0.3 ? v : routePreset.defaultSpeedMps
-        }
-        set { defaults.set(max(0.3, newValue), forKey: Keys.routeSpeed) }
-    }
-
-    public var routeLoopMode: RouteLoopMode {
-        get { defaults.string(forKey: Keys.routeLoopMode).flatMap(RouteLoopMode.init) ?? .once }
-        set { defaults.set(newValue.rawValue, forKey: Keys.routeLoopMode) }
-    }
-
-    public var routeRealisticMotionEnabled: Bool {
-        get {
-            if defaults.object(forKey: Keys.routeRealisticMotion) == nil { return true }
-            return defaults.bool(forKey: Keys.routeRealisticMotion)
-        }
-        set { defaults.set(newValue, forKey: Keys.routeRealisticMotion) }
-    }
-
-    public var routeStopGoalKind: RouteStopGoalKind {
-        get { defaults.string(forKey: Keys.routeStopGoalKind).flatMap(RouteStopGoalKind.init) ?? .none }
-        set { defaults.set(newValue.rawValue, forKey: Keys.routeStopGoalKind) }
-    }
-
-    public var routeTargetDistanceKm: Double {
-        get {
-            let v = defaults.double(forKey: Keys.routeTargetDistanceKm)
-            return v >= 0.2 ? min(200.0, v) : 3.0
-        }
-        set { defaults.set(min(200.0, max(0.2, newValue)), forKey: Keys.routeTargetDistanceKm) }
-    }
-
-    public var routeTargetLaps: Int {
-        get {
-            let v = defaults.integer(forKey: Keys.routeTargetLaps)
-            return v >= 1 ? min(200, v) : 5
-        }
-        set { defaults.set(min(200, max(1, newValue)), forKey: Keys.routeTargetLaps) }
-    }
-
-    public var routeBriefStopsEnabled: Bool {
-        get { defaults.bool(forKey: Keys.routeBriefStops) }
-        set { defaults.set(newValue, forKey: Keys.routeBriefStops) }
-    }
-
-    public var joystickSpeedMps: Double {
-        get {
-            let v = defaults.double(forKey: Keys.joystickSpeed)
-            return v >= 0.3 ? min(35.0, v) : RouteTransportPreset.walking.defaultSpeedMps
-        }
-        set { defaults.set(min(35.0, max(0.3, newValue)), forKey: Keys.joystickSpeed) }
-    }
 
     public var refreshCountdownPreset: RefreshCountdownPreset {
         get {
@@ -465,54 +394,6 @@ public final class CredentialStore {
         set { defaults.set(newValue.rawValue, forKey: Keys.refreshCountdownPreset) }
     }
 
-    private static let savedRoutesLock = NSLock()
-
-    private static func savedRoutesFileURL() -> URL? {
-        let fm = FileManager.default
-        guard let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        let dir = appSupport.appendingPathComponent("Reloc", isDirectory: true)
-        if !fm.fileExists(atPath: dir.path) {
-            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        }
-        return dir.appendingPathComponent("saved_routes.json", isDirectory: false)
-    }
-
-    public func loadSavedRoutes() -> [SavedRoute] {
-        Self.savedRoutesLock.lock()
-        defer { Self.savedRoutesLock.unlock() }
-        let decoder = JSONDecoder()
-        if let fileURL = Self.savedRoutesFileURL(),
-           let data = try? Data(contentsOf: fileURL),
-           let decoded = try? decoder.decode([SavedRoute].self, from: data) {
-            return decoded
-        }
-        // Seamless one-time migration from legacy UserDefaults storage to avoid the 4 MB cfprefsd cap.
-        guard let legacyData = defaults.data(forKey: Keys.savedRoutes),
-              let decoded = try? decoder.decode([SavedRoute].self, from: legacyData) else {
-            return []
-        }
-        if let fileURL = Self.savedRoutesFileURL(),
-           (try? legacyData.write(to: fileURL, options: .atomic)) != nil {
-            defaults.removeObject(forKey: Keys.savedRoutes)
-        }
-        return decoded
-    }
-
-    public func saveSavedRoutes(_ routes: [SavedRoute]) {
-        guard let encoded = try? JSONEncoder().encode(routes) else { return }
-        Self.savedRoutesLock.lock()
-        defer { Self.savedRoutesLock.unlock() }
-        if let fileURL = Self.savedRoutesFileURL(),
-           (try? encoded.write(to: fileURL, options: .atomic)) != nil {
-            if defaults.object(forKey: Keys.savedRoutes) != nil {
-                defaults.removeObject(forKey: Keys.savedRoutes)
-            }
-        } else {
-            defaults.set(encoded, forKey: Keys.savedRoutes)
-        }
-    }
 
     // MARK: - Favorites, Recents (max 30), and Interrupted Session Recovery
 
@@ -627,7 +508,7 @@ public final class CredentialStore {
     }
 }
 
-// MARK: - Reloc Favorites & Routes Backup Archive (JSON)
+// MARK: - Reloc Favorites Backup Archive (JSON)
 
 public enum RelocBackupError: LocalizedError, Sendable {
     case unreadableFile
@@ -657,24 +538,21 @@ public struct RelocBackupArchive: Codable, Equatable, Sendable {
     public var version: Int
     public var exportedAt: Date
     public var favorites: [FavoriteLocation]
-    public var savedRoutes: [SavedRoute]
 
     public init(
         schema: String = RelocBackupArchive.currentSchema,
         version: Int = RelocBackupArchive.currentVersion,
         exportedAt: Date = Date(),
-        favorites: [FavoriteLocation],
-        savedRoutes: [SavedRoute]
+        favorites: [FavoriteLocation]
     ) {
         self.schema = schema
         self.version = version
         self.exportedAt = exportedAt
         self.favorites = favorites
-        self.savedRoutes = savedRoutes
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schema, version, exportedAt, favorites, savedRoutes
+        case schema, version, exportedAt, favorites
     }
 
     public init(from decoder: Decoder) throws {
@@ -683,15 +561,12 @@ public struct RelocBackupArchive: Codable, Equatable, Sendable {
         self.version = try c.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
         self.exportedAt = try c.decodeIfPresent(Date.self, forKey: .exportedAt) ?? Date()
         self.favorites = try c.decodeIfPresent([FavoriteLocation].self, forKey: .favorites) ?? []
-        self.savedRoutes = try c.decodeIfPresent([SavedRoute].self, forKey: .savedRoutes) ?? []
     }
 }
 
 public struct RelocBackupImportSummary: Equatable, Sendable {
     public let addedFavorites: Int
     public let updatedFavorites: Int
-    public let addedRoutes: Int
-    public let updatedRoutes: Int
 }
 
 public enum RelocBackupCodec {
@@ -699,13 +574,11 @@ public enum RelocBackupCodec {
 
     public static func encode(
         favorites: [FavoriteLocation],
-        savedRoutes: [SavedRoute],
         exportedAt: Date = Date()
     ) throws -> Data {
         let archive = RelocBackupArchive(
             exportedAt: exportedAt,
-            favorites: favorites,
-            savedRoutes: savedRoutes
+            favorites: favorites
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -754,52 +627,7 @@ public enum RelocBackupCodec {
             )
         }
 
-        let validRoutes: [SavedRoute] = raw.savedRoutes.compactMap { route in
-            let name = route.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let cleanPoints: [RoutePoint] = route.points.compactMap { pt in
-                guard pt.latitude.isFinite, pt.longitude.isFinite,
-                      (-90.0...90.0).contains(pt.latitude),
-                      (-180.0...180.0).contains(pt.longitude) else {
-                    return nil
-                }
-                let alt = pt.altitude.isFinite ? min(50_000.0, max(-500.0, pt.altitude)) : 10.0
-                return RoutePoint(latitude: pt.latitude, longitude: pt.longitude, altitude: alt)
-            }
-            guard !name.isEmpty, cleanPoints.count >= 2 else { return nil }
-            let cleanWaypoints: [RouteWaypoint] = route.waypoints.compactMap { wp in
-                guard wp.latitude.isFinite, wp.longitude.isFinite,
-                      (-90.0...90.0).contains(wp.latitude),
-                      (-180.0...180.0).contains(wp.longitude) else {
-                    return nil
-                }
-                let alt = wp.altitude.isFinite ? min(50_000.0, max(-500.0, wp.altitude)) : 10.0
-                return RouteWaypoint(
-                    id: wp.id,
-                    name: wp.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                    latitude: wp.latitude,
-                    longitude: wp.longitude,
-                    altitude: alt
-                )
-            }
-            let dist = RouteGeometry.totalDistance(of: cleanPoints)
-            guard dist >= 1.0 else { return nil }
-            return SavedRoute(
-                id: route.id,
-                name: name,
-                waypoints: cleanWaypoints,
-                points: cleanPoints,
-                preset: route.preset,
-                speedMetersPerSecond: max(0.3, min(50.0, route.speedMetersPerSecond.isFinite ? route.speedMetersPerSecond : route.preset.defaultSpeedMps)),
-                loopMode: route.loopMode,
-                totalDistanceMeters: dist,
-                isFreehand: route.isFreehand,
-                targetDistanceMeters: route.targetDistanceMeters.flatMap { ($0.isFinite && $0 >= 10.0) ? $0 : nil },
-                targetLaps: route.targetLaps.flatMap { $0 >= 1 ? $0 : nil },
-                createdAt: route.createdAt
-            )
-        }
-
-        guard !validFavorites.isEmpty || !validRoutes.isEmpty else {
+        guard !validFavorites.isEmpty else {
             throw RelocBackupError.emptyArchive
         }
 
@@ -807,8 +635,7 @@ public enum RelocBackupCodec {
             schema: raw.schema,
             version: raw.version,
             exportedAt: raw.exportedAt,
-            favorites: validFavorites,
-            savedRoutes: validRoutes
+            favorites: validFavorites
         )
     }
 

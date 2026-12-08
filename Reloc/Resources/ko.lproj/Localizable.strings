@@ -234,18 +234,18 @@
 /* 백업 및 마이그레이션 (JSON) */
 "settings.section.backup" = "백업 및 데이터 이동";
 "settings.backup.footer" = "모든 즐겨찾기와 저장된 경로를 JSON 백업으로 내보내 기기 이전이나 공유에 활용할 수 있습니다. 가져오기 시 중복 없이 안전하게 병합되며 GPX 파일도 바로 가져올 수 있습니다.";
-"backup.action.export" = "즐겨찾기 및 경로 내보내기 (JSON)";
+"backup.action.export" = "즐겨찾기 내보내기 (JSON 백업)";
 "backup.action.import" = "백업 가져오기 (JSON)";
-"backup.action.import_any" = "백업 또는 GPX 가져오기";
-"backup.export.summary" = "즐겨찾기 %d개 · 경로 %d개";
-"backup.import.subtitle" = "Reloc JSON 백업 및 표준 GPX 파일 지원";
-"backup.import.success" = "가져오기 완료: 즐겨찾기 %d개, 경로 %d개 추가됨.";
-"backup.import.success_with_updates" = "가져오기 완료: 즐겨찾기 %d개, 경로 %d개 추가됨 (%d개 업데이트됨).";
+"backup.action.import_any" = "JSON 백업 가져오기";
+"backup.export.summary" = "즐겨찾기 %d개";
+"backup.import.subtitle" = "Reloc JSON 백업 지원";
+"backup.import.success" = "가져오기 완료: 즐겨찾기 %d개를 추가했습니다.";
+"backup.import.success_with_updates" = "가져오기 완료: 즐겨찾기 %d개를 추가했습니다(%d개 업데이트).";
 "backup.error.unreadable" = "선택한 백업 파일을 읽을 수 없습니다.";
 "backup.error.too_large" = "백업 파일 크기가 20 MB 제한을 초과했습니다.";
 "backup.error.invalid_format" = "잘못된 백업 JSON 형식: %@";
-"backup.error.empty" = "이 백업 파일에 유효한 즐겨찾기 또는 경로 데이터가 없습니다.";
-"backup.error.nothing_to_export" = "내보낼 즐겨찾기나 저장된 경로가 아직 없습니다.";
+"backup.error.empty" = "이 백업 파일에는 유효한 즐겨찾기가 없습니다.";
+"backup.error.nothing_to_export" = "내보낼 즐겨찾기가 없습니다.";
 
 /* 기본 즐겨찾기 */
 "favorite.tokyo_station.name" = "도쿄역";

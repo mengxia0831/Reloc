@@ -11,7 +11,6 @@ public enum RelocIntentError: Swift.Error, CustomLocalizedStringResourceConverti
     case mfiUnavailable
     case locationPermissionDenied
     case invalidCoordinate
-    case routeNotFound
     case sessionFailed(String)
 
     public var localizedStringResource: LocalizedStringResource {
@@ -22,8 +21,6 @@ public enum RelocIntentError: Swift.Error, CustomLocalizedStringResourceConverti
             return "intent.error.permission_denied"
         case .invalidCoordinate:
             return "intent.error.invalid_coordinate"
-        case .routeNotFound:
-            return "intent.error.route_not_found"
         case .sessionFailed(let detail):
             return "\(detail)"
         }
@@ -107,69 +104,6 @@ public struct FavoritePlaceQuery: EntityStringQuery {
     }
 }
 
-// MARK: - Dynamic Entity: Saved Routes
-
-public struct SavedRouteEntity: AppEntity, Identifiable, Sendable {
-    public static var typeDisplayRepresentation: TypeDisplayRepresentation {
-        TypeDisplayRepresentation(name: "intent.entity.route")
-    }
-
-    public static var defaultQuery = SavedRouteQuery()
-
-    public let id: String
-    public let name: String
-    public let subtitle: String
-    public let isFreehand: Bool
-
-    public var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(
-            title: "\(name)",
-            subtitle: "\(subtitle)",
-            image: .init(systemName: isFreehand ? "scribble.variable" : "point.filled.topleft.down.curvedto.point.bottomright.up")
-        )
-    }
-
-    public init(route: SavedRoute) {
-        self.id = route.id.uuidString
-        self.name = route.name
-        self.subtitle = "\(route.preset.title) · \(RouteGeometry.formatDistance(route.totalDistanceMeters))"
-        self.isFreehand = route.isFreehand
-    }
-}
-
-public struct SavedRouteQuery: EntityStringQuery {
-    public init() {}
-
-    public func entities(for identifiers: [String]) async throws -> [SavedRouteEntity] {
-        let all = CredentialStore().loadSavedRoutes()
-        var byLowerID: [String: SavedRoute] = [:]
-        for r in all {
-            byLowerID[r.id.uuidString.lowercased()] = r
-        }
-        return identifiers.compactMap { rawID in
-            if let hit = byLowerID[rawID.lowercased()] {
-                return SavedRouteEntity(route: hit)
-            }
-            if let byName = all.first(where: { $0.name == rawID }) {
-                return SavedRouteEntity(route: byName)
-            }
-            return nil
-        }
-    }
-
-    public func entities(matching string: String) async throws -> [SavedRouteEntity] {
-        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        let all = CredentialStore().loadSavedRoutes()
-        guard !trimmed.isEmpty else { return all.map(SavedRouteEntity.init) }
-        return all
-            .filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
-            .map(SavedRouteEntity.init)
-    }
-
-    public func suggestedEntities() async throws -> [SavedRouteEntity] {
-        CredentialStore().loadSavedRoutes().map(SavedRouteEntity.init)
-    }
-}
 
 // MARK: - Shared Shortcut Handoff Helper
 
@@ -265,81 +199,6 @@ public struct StartFavoriteLocationIntent: AppIntent {
     }
 }
 
-// MARK: - 2. Start Saved Route Simulation
-
-public struct StartSavedRouteIntent: AppIntent {
-    public static var title: LocalizedStringResource = "intent.start_route.title"
-    public static var description = IntentDescription("intent.start_route.desc")
-    public static var openAppWhenRun: Bool = true
-
-    @Parameter(title: "intent.param.route", requestValueDialog: IntentDialog("intent.prompt.choose_route"))
-    public var route: SavedRouteEntity
-
-    @Parameter(title: "intent.param.auto_jump_settings", default: true)
-    public var autoJumpToLocationServices: Bool
-
-    @Parameter(title: "intent.param.show_refresh_guide", default: true)
-    public var showRefreshGuide: Bool
-
-    public static var parameterSummary: some ParameterSummary {
-        Summary("Start route \(\.$route)") {
-            \.$autoJumpToLocationServices
-            \.$showRefreshGuide
-        }
-    }
-
-    public init() {}
-
-    @MainActor
-    public func perform() async throws -> some IntentResult & ReturnsValue<URL> & OpensIntent {
-        let vm = RelocViewModel.shared
-        guard vm.isMFiSignerReady else {
-            throw RelocIntentError.mfiUnavailable
-        }
-        let auth = vm.locationAuthorizationStatus
-        if auth == .denied || auth == .restricted {
-            throw RelocIntentError.locationPermissionDenied
-        }
-
-        let started = await vm.startSavedRouteFromShortcut(routeID: route.id, routeName: route.name)
-        guard started else {
-            throw RelocIntentError.routeNotFound
-        }
-        await vm.waitForShortcutAuthReady(timeoutSeconds: 2.5)
-
-        if let err = vm.snapshot.lastError, !vm.snapshot.isRunning {
-            throw RelocIntentError.sessionFailed(err)
-        }
-
-        if showRefreshGuide || autoJumpToLocationServices {
-            await waitForForegroundWindow()
-        }
-
-        if autoJumpToLocationServices {
-            if #available(iOS 18.2, *) {
-                if showRefreshGuide {
-                    vm.launchOneTapLocationRefresh(skipAutoSettingsJump: true)
-                    try? await Task.sleep(nanoseconds: 500_000_000)
-                }
-                return .result(
-                    value: systemLocationServicesPrefsURL,
-                    opensIntent: OpenURLIntent(systemLocationServicesPrefsURL)
-                )
-            }
-            if showRefreshGuide {
-                vm.launchOneTapLocationRefresh(skipAutoSettingsJump: false)
-                try? await Task.sleep(nanoseconds: 550_000_000)
-            } else {
-                vm.openLocationServicesSettings()
-            }
-        } else if showRefreshGuide {
-            vm.launchOneTapLocationRefresh(skipAutoSettingsJump: true)
-            try? await Task.sleep(nanoseconds: 450_000_000)
-        }
-
-        return .result(value: systemLocationServicesPrefsURL)
-    }
-}
 
 // MARK: - 3. Start Virtual Location at Custom Coordinate
 
@@ -528,18 +387,6 @@ public struct RelocAppShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "intent.start_favorite.short",
             systemImageName: "location.north.circle.fill"
-        )
-        AppShortcut(
-            intent: StartSavedRouteIntent(),
-            phrases: [
-                "Start route in \(.applicationName)",
-                "用 \(.applicationName) 开始轨迹",
-                "用 \(.applicationName) 開始軌跡",
-                "\(.applicationName) でルートを開始",
-                "\(.applicationName) 경로 시작",
-            ],
-            shortTitle: "intent.start_route.short",
-            systemImageName: "point.filled.topleft.down.curvedto.point.bottomright.up"
         )
         AppShortcut(
             intent: StopLocationIntent(),

@@ -163,18 +163,6 @@ struct ConfigurationView: View {
 
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.tr("intent.start_route.title"))
-                                .font(.subheadline.weight(.semibold))
-                            Text(L10n.tr("settings.shortcuts.route_summary"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        SettingsIconBadge(systemName: "point.filled.topleft.down.curvedto.point.bottomright.up", color: RelocTheme.emerald)
-                    }
-
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
                             Text(L10n.tr("intent.start_coord.title"))
                                 .font(.subheadline.weight(.semibold))
                             Text(L10n.tr("settings.shortcuts.coord_summary"))
@@ -322,7 +310,7 @@ struct ConfigurationView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L10n.tr("backup.action.export"))
                                         .foregroundStyle(.primary)
-                                    Text(L10n.format("backup.export.summary", viewModel.favorites.count, viewModel.savedRoutes.count))
+                                    Text(L10n.format("backup.export.summary", viewModel.favorites.count))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -339,7 +327,7 @@ struct ConfigurationView: View {
 
                     Button {
                         RelocTheme.hapticLight()
-                        RelocDocumentPicker.present(kind: .backupOrGPX) { url in
+                        RelocDocumentPicker.present(kind: .backup) { url in
                             if viewModel.importDataFile(from: url) {
                                 RelocTheme.hapticSuccess()
                             }

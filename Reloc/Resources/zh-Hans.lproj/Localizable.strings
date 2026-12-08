@@ -234,18 +234,18 @@
 /* Backup & Migration (JSON) */
 "settings.section.backup" = "数据备份与迁移";
 "settings.backup.footer" = "可将全部收藏地点与常用路线导出为 JSON 备份，便于换机恢复、备份或分享；导入时自动去重合并，不会覆盖现有数据，也支持直接导入 GPX 轨迹文件。";
-"backup.action.export" = "导出收藏与路线（JSON 备份）";
+"backup.action.export" = "导出收藏（JSON 备份）";
 "backup.action.import" = "导入备份（JSON）";
-"backup.action.import_any" = "导入备份或 GPX 文件";
-"backup.export.summary" = "%d 个收藏 · %d 条路线";
-"backup.import.subtitle" = "支持 Reloc JSON 备份与标准 GPX 轨迹";
-"backup.import.success" = "导入完成：新增 %d 个收藏地点、%d 条路线。";
-"backup.import.success_with_updates" = "导入完成：新增 %d 个收藏地点、%d 条路线（更新 %d 项）。";
+"backup.action.import_any" = "导入 JSON 备份";
+"backup.export.summary" = "%d 个收藏";
+"backup.import.subtitle" = "支持 Reloc JSON 备份";
+"backup.import.success" = "导入完成：新增 %d 个收藏地点。";
+"backup.import.success_with_updates" = "导入完成：新增 %d 个收藏地点（更新 %d 项）。";
 "backup.error.unreadable" = "无法读取所选备份文件。";
 "backup.error.too_large" = "备份文件体积超过 20 MB 限制。";
 "backup.error.invalid_format" = "备份 JSON 格式无效：%@";
-"backup.error.empty" = "该备份文件中未包含有效的收藏或路线数据。";
-"backup.error.nothing_to_export" = "当前暂无可导出的收藏地点或常用路线。";
+"backup.error.empty" = "该备份文件中未包含有效的收藏地点数据。";
+"backup.error.nothing_to_export" = "当前暂无可导出的收藏地点。";
 
 /* Starter Favorites */
 "favorite.tokyo_station.name" = "东京站";
