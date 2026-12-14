@@ -132,7 +132,7 @@ public enum ProxyRuleFormat: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .surge, .shadowrocket:
             return """
-            #!name=Reloc Anti-Snapback
+            #!name=Teleport Anti-Snapback
             #!desc=Block Apple Wi-Fi/Cell location verification domains (gs-loc) to stabilize long-distance virtual GPS without breaking Apple Maps.
 
             [Rule]
@@ -141,7 +141,7 @@ public enum ProxyRuleFormat: String, CaseIterable, Identifiable, Sendable {
             """
         case .loon:
             return """
-            #!name=Reloc Anti-Snapback
+            #!name=Teleport Anti-Snapback
             #!desc=Block Apple Wi-Fi/Cell location verification domains (gs-loc) to stabilize long-distance virtual GPS without breaking Apple Maps.
 
             [Rule]
@@ -150,7 +150,7 @@ public enum ProxyRuleFormat: String, CaseIterable, Identifiable, Sendable {
             """
         case .clash:
             return """
-            # Reloc Anti-Snapback (Safe Subset - preserves Apple Maps)
+            # Teleport Anti-Snapback (Safe Subset - preserves Apple Maps)
             # Clash / Stash / Mihomo:
             - DOMAIN,gs-loc.apple.com,REJECT
             - DOMAIN,gs-loc-cn.apple.com,REJECT
@@ -165,7 +165,7 @@ public enum ProxyRuleFormat: String, CaseIterable, Identifiable, Sendable {
     public func writeTemporaryFile() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("RelocProxyRules", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("Reloc_AntiSnapback.\(fileExtension)")
+        let url = dir.appendingPathComponent("Teleport_AntiSnapback.\(fileExtension)")
         try Data(content.utf8).write(to: url, options: .atomic)
         return url
     }
@@ -704,7 +704,7 @@ public enum RelocBackupCodec {
         filenameDateFormatterLock.lock()
         let stamp = filenameDateFormatter.string(from: date)
         filenameDateFormatterLock.unlock()
-        let filename = "Reloc_Backup_\(stamp).json"
+        let filename = "Teleport_Backup_\(stamp).json"
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("RelocBackupExport", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent(filename)

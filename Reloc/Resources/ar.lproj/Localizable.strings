@@ -53,7 +53,7 @@
 "settings.background_mode.always" = "الموقع الأصلي النشط (بدون صوت)";
 "settings.background_mode.upgrade_hint" = "اضبط صلاحية الموقع على \"دائمًا\" لأفضل استقرار طويل الأمد";
 "settings.background_mode.action" = "الإعدادات";
-"settings.background_mode.footer" = "يعمل على وضع الموقع الخلفي الأصلي لنظام iOS دون أي تشغيل صامت للصوت أو تعارضات في جلسات الصوت. للجلسات الممتدة بشاشة مقفلة، اضبط صلاحية موقع Reloc على \"دائمًا\" في إعدادات iOS.";
+"settings.background_mode.footer" = "يعمل على وضع الموقع الخلفي الأصلي لنظام iOS دون أي تشغيل صامت للصوت أو تعارضات في جلسات الصوت. للجلسات الممتدة بشاشة مقفلة، اضبط صلاحية موقع Teleport على \"دائمًا\" في إعدادات iOS.";
 "settings.section.appearance" = "الخريطة والمظهر";
 "settings.appearance" = "المظهر";
 "settings.language" = "اللغة";
@@ -67,7 +67,7 @@
 "settings.shortcuts.open_app" = "فتح اختصارات Apple";
 "settings.shortcuts.copy_prefs_title" = "نسخ الرابط المعمّق لخدمات الموقع";
 "settings.shortcuts.copied" = "تم النسخ";
-"settings.shortcuts.footer" = "ابحث عن Reloc في تطبيق الاختصارات لإضافة هذين الإجراءين. لاستخدام إجراء فتح الرابط الخاص بالاختصارات بدلاً من ذلك، مرّر prefs:root=Privacy&path=LOCATION بعد بدء الموقع الافتراضي.";
+"settings.shortcuts.footer" = "ابحث عن Teleport في تطبيق الاختصارات لإضافة هذين الإجراءين. لاستخدام إجراء فتح الرابط الخاص بالاختصارات بدلاً من ذلك، مرّر prefs:root=Privacy&path=LOCATION بعد بدء الموقع الافتراضي.";
 
 /* Map Picker */
 "map.search.placeholder" = "ابحث عن مكان أو خط العرض، خط الطول";
@@ -238,7 +238,7 @@
 "backup.action.import" = "استيراد نسخة احتياطية (JSON)";
 "backup.action.import_any" = "استيراد نسخة JSON احتياطية";
 "backup.export.summary" = "%d من المفضلة";
-"backup.import.subtitle" = "يدعم نسخ Reloc الاحتياطية بصيغة JSON";
+"backup.import.subtitle" = "يدعم نسخ Teleport الاحتياطية بصيغة JSON";
 "backup.import.success" = "اكتمل الاستيراد: تمت إضافة %d من الأماكن المفضلة.";
 "backup.import.success_with_updates" = "اكتمل الاستيراد: تمت إضافة %d من الأماكن المفضلة (%d محدّث).";
 "backup.error.unreadable" = "تعذّر قراءة ملف النسخة الاحتياطية المحدد.";
@@ -288,7 +288,7 @@
 "logs.telemetry.hint" = "انقر على \"مراقبة\" أعلاه لفحص علامات sourceInformation في iOS بشكل فوري.";
 
 /* PiP Location Refresh Guide */
-"pip.header" = "Reloc · تحديث الموقع";
+"pip.header" = "Teleport · تحديث الموقع";
 "pip.step_badge" = "الخطوة %d/3 · مباشر";
 "pip.preparing.headline" = "جارٍ تحضير تحديث الموقع…";
 "pip.preparing.subtitle" = "اتبع الدليل العائم لتبديل خدمات الموقع";
@@ -301,7 +301,7 @@
 "pip.step2.restore.headline" = "② جارٍ مسح ذاكرة الإكسسوار المؤقتة";
 "pip.step2.subtitle" = "أبقِ خدمات الموقع مُوقفة حتى ينتهي المؤقت";
 "pip.step3.enable.headline" = "③ شغّل خدمات الموقع";
-"pip.step3.enable.subtitle" = "سيقفل Reloc GPS الإكسسوار تلقائيًا";
+"pip.step3.enable.subtitle" = "سيقفل Teleport GPS الإكسسوار تلقائيًا";
 "pip.step3.restore.subtitle" = "سيعود iOS إلى GPS الحقيقي فورًا";
 "pip.step3.reopened.headline" = "③ أُعيد تفعيل خدمات الموقع";
 "pip.step3.reopened.subtitle" = "جارٍ قفل GPS الإكسسوار، انتظر من 1 إلى 2 ثانية…";
@@ -331,7 +331,7 @@
 "error.virtual.no_detection" = "لم تُعِد نقطة النهاية الافتراضية استجابة اكتشاف iAP2.";
 
 /* App Intents & Shortcuts */
-"intent.error.permission_denied" = "لا يملك Reloc صلاحية الموقع. افتح Reloc واضبط الوصول إلى الموقع على \"دائمًا\" في إعدادات iOS.";
+"intent.error.permission_denied" = "لا يملك Teleport صلاحية الموقع. افتح Teleport واضبط الوصول إلى الموقع على \"دائمًا\" في إعدادات iOS.";
 "intent.entity.favorite" = "مكان محفوظ";
 "intent.param.favorite" = "مكان محفوظ";
 "intent.param.auto_jump_settings" = "الانتقال التلقائي إلى خدمات الموقع";
@@ -429,7 +429,7 @@
 
 /* Extended App Intents */
 "intent.error.invalid_coordinate" = "إحداثيات غير صالحة. يجب أن يكون خط العرض بين -90 و90 وخط الطول بين -180 و180.";
-"intent.error.route_not_found" = "لم يُعثر على المسار المحفوظ. يرجى حفظ مسار في Reloc أولاً.";
+"intent.error.route_not_found" = "لم يُعثر على المسار المحفوظ. يرجى حفظ مسار في Teleport أولاً.";
 "intent.entity.route" = "مسار محفوظ";
 "intent.param.route" = "مسار محفوظ";
 "intent.param.show_refresh_guide" = "إظهار دليل تحديث PiP";

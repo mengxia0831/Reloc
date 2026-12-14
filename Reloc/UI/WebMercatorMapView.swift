@@ -177,7 +177,7 @@ final class WebMercatorCanvasView: UIView, UIGestureRecognizerDelegate {
         )
         config.requestCachePolicy = .returnCacheDataElseLoad
         config.httpAdditionalHeaders = [
-            "User-Agent": "Reloc/1.0 (iOS; https://github.com/reloc)",
+            "User-Agent": "Teleport/1.0 (iOS; https://github.com/reloc)",
         ]
         config.timeoutIntervalForRequest = 12
         return URLSession(configuration: config)
